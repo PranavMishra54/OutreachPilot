@@ -37,7 +37,7 @@ export default function Hero() {
                 Get started
                 <ArrowUpRight className="h-5 w-5" />
               </a>
-              <a href="#services" className="btn-outline text-base px-8 py-4">
+              <a href="/how-it-works" className="btn-lime text-base px-8 py-4">
                 How it works
               </a>
             </div>

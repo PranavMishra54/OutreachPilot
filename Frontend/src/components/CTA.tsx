@@ -1,13 +1,16 @@
 import { ArrowUpRight, Check } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 
 const perks = [
-  'Free 30-min discovery call',
-  'Custom pricing within 24 hrs',
-  'No long-term contracts',
-  'Cancel anytime',
+  'One-click Google sign-in',
+  'Resume auto-extraction',
+  'Direct Gmail outreach',
+  'Live reply tracking',
 ];
 
 export default function CTA() {
+  const { user } = useAuth();
+
   return (
     <section className="bg-cream py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
@@ -24,28 +27,35 @@ export default function CTA() {
 
           <div className="relative z-10 flex flex-col items-center text-center">
             <h2 className="max-w-3xl font-display text-4xl font-bold leading-tight tracking-tight text-cream sm:text-5xl lg:text-6xl">
-              Let's make your
+              Ready to meet the
               <br />
-              <span className="text-lime">numbers work</span> for you.
+              <span className="text-lime">right founders</span> today?
             </h2>
             <p className="mt-5 max-w-xl font-inter text-lg text-cream/60">
-              Book a free call and we'll show you exactly where you're leaving
-              money on the table. No pressure, no jargon, just a plan.
+              Upload your resume, see your ranked Indian startup matches, and send
+              personalized outreach straight from your Gmail.
             </p>
 
             <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row">
+              {!user && (
+                <a
+                  href="/signup"
+                  className="inline-flex items-center gap-2 rounded-full bg-lime px-8 py-4 font-display text-base font-bold text-ink transition-all duration-300 hover:scale-105 hover:brightness-105 active:scale-95"
+                >
+                  Get started
+                  <ArrowUpRight className="h-5 w-5" />
+                </a>
+              )}
               <a
-                href="#contact"
-                className="inline-flex items-center gap-2 rounded-full bg-lime px-8 py-4 font-display text-base font-bold text-ink transition-all duration-300 hover:scale-105 hover:brightness-105 active:scale-95"
+                href="/matches"
+                className={
+                  user
+                    ? 'inline-flex items-center gap-2 rounded-full bg-lime px-8 py-4 font-display text-base font-bold text-ink transition-all duration-300 hover:scale-105 hover:brightness-105 active:scale-95'
+                    : 'inline-flex items-center gap-2 rounded-full border-2 border-cream/20 px-8 py-4 font-display text-base font-bold text-cream transition-all duration-300 hover:border-cream/40 hover:bg-cream/5 active:scale-95'
+                }
               >
-                Get in touch
-                <ArrowUpRight className="h-5 w-5" />
-              </a>
-              <a
-                href="#services"
-                className="inline-flex items-center gap-2 rounded-full border-2 border-cream/20 px-8 py-4 font-display text-base font-bold text-cream transition-all duration-300 hover:border-cream/40 hover:bg-cream/5 active:scale-95"
-              >
-                Explore services
+                Explore matches
+                {user && <ArrowUpRight className="h-5 w-5" />}
               </a>
             </div>
 

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   Building2,
-  Calendar,
   CheckCircle2,
   Globe,
   MapPin,
@@ -14,7 +13,6 @@ import {
   fetchFounders,
   fetchOutreachRecords,
   fetchProfile,
-  getFounderDomainHref,
   getFounderInitials,
   type Founder,
   type OutreachRecord,
@@ -243,10 +241,15 @@ export default function MatchesPage() {
                         : null;
 
                   return (
-                    <article
+                    <a
                       key={founder.id}
-                      className="flex flex-col justify-between rounded-3xl border border-ink/8 bg-white/50 p-6 transition-all duration-300 hover:border-ink/20 hover:shadow-xl hover:shadow-ink/5 sm:p-8"
+                      href={`/people/${encodeURIComponent(founder.id)}`}
+                      className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-ink/10 bg-white/70 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-ink/25 hover:bg-white hover:shadow-xl hover:shadow-ink/8 sm:p-8"
                     >
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-0 left-0 w-1.5 bg-lime opacity-70 transition-opacity group-hover:opacity-100"
+                      />
                       <div>
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex items-center gap-3.5">
@@ -258,7 +261,7 @@ export default function MatchesPage() {
                                 referrerPolicy="no-referrer"
                               />
                             ) : (
-                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-ink font-display text-sm font-bold text-lime">
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-ink font-display text-sm font-bold text-lime transition-transform duration-300 group-hover:scale-105">
                                 {getFounderInitials(founder.name)}
                               </div>
                             )}
@@ -290,6 +293,9 @@ export default function MatchesPage() {
                                 {statusLabel}
                               </span>
                             )}
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-ink/10 bg-cream text-ink/65 transition-all group-hover:border-ink group-hover:bg-ink group-hover:text-lime">
+                              <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                            </span>
                           </div>
                         </div>
 
@@ -303,15 +309,10 @@ export default function MatchesPage() {
                             {founder.country}
                           </span>
                           {founder.domain && (
-                            <a
-                              href={getFounderDomainHref(founder.domain)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 text-ink/75 underline decoration-ink/25 underline-offset-2 hover:text-ink"
-                            >
+                            <span className="inline-flex items-center gap-1.5 text-ink/70">
                               <Globe className="h-4 w-4 text-ink/45" />
                               {founder.domain}
-                            </a>
+                            </span>
                           )}
                         </div>
 
@@ -332,24 +333,8 @@ export default function MatchesPage() {
                         {founder.description && (
                           <p className="mt-4 leading-relaxed text-ink/75">{founder.description}</p>
                         )}
-
                       </div>
-
-                      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink/8 pt-4">
-                        {founder.checkedAt && (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-ink/50">
-                            <Calendar className="h-3.5 w-3.5" />
-                            Checked {founder.checkedAt}
-                          </span>
-                        )}
-                        <a
-                          href={`/people/${encodeURIComponent(founder.id)}`}
-                          className="btn-primary px-4 py-2.5 text-xs"
-                        >
-                          View profile &amp; draft <ArrowUpRight className="h-4 w-4" />
-                        </a>
-                      </div>
-                    </article>
+                    </a>
                   );
                 })}
               </div>

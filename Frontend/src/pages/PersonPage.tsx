@@ -15,13 +15,13 @@ import {
 import { EmptyState, ErrorState, LoadingState, PageHeading } from '@/components/AsyncState';
 import ConsentModal from '@/components/ConsentModal';
 import { useAuth } from '@/hooks/useAuth';
-import { trackConsentUpdated, trackEmailSendFailed, trackEmailSent } from '@/lib/analytics';
+import { useGmailOutreach } from '@/hooks/useGmailOutreach';
+import { trackConsentUpdated } from '@/lib/analytics';
 import {
   fetchFounderById,
   fetchProfile,
   getFounderDomainHref,
   getFounderInitials,
-  sendFounderEmail,
   type Founder,
   type UserProfile,
 } from '@/lib/api';
@@ -31,11 +31,10 @@ export default function PersonPage({ id }: { id: string }) {
   const {
     user,
     backendUser,
-    gmailAccessToken,
     loading: authLoading,
-    connectGmailAccess,
     updateEmailConsent,
   } = useAuth();
+  const { sendEmail } = useGmailOutreach();
   const [person, setPerson] = useState<Founder | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [subject, setSubject] = useState('');
@@ -81,75 +80,26 @@ export default function PersonPage({ id }: { id: string }) {
 
   const executeSend = async (trackConsentOverride?: boolean) => {
     if (!person) return;
-    const toEmail = (backendUser?.email || user?.email || '').trim();
-    if (!toEmail) {
-      setSendError('No email address is available on your signed-in account.');
-      return;
-    }
-
     setSending(true);
     setSendError(null);
     setSentNotice(null);
 
     try {
-      let token = gmailAccessToken;
-      if (!token) {
-        token = await connectGmailAccess();
-      }
-      if (!token) {
-        throw new Error('Google Gmail permission is required to send email on your behalf.');
-      }
-
-      let response;
-      try {
-        response = await sendFounderEmail({
-          founderId: person.id,
-          toEmail,
-          subject,
-          body,
-          gmailAccessToken: token,
-        });
-      } catch (firstErr) {
-        const message = firstErr instanceof Error ? firstErr.message : '';
-        if (message.toLowerCase().includes('gmail')) {
-          const refreshed = await connectGmailAccess();
-          if (!refreshed) throw firstErr;
-          response = await sendFounderEmail({
-            founderId: person.id,
-            toEmail,
-            subject,
-            body,
-            gmailAccessToken: refreshed,
-          });
-        } else {
-          throw firstErr;
-        }
-      }
-
-      const shouldTrack =
-        typeof trackConsentOverride === 'boolean'
-          ? trackConsentOverride
-          : Boolean(backendUser?.email_track_consent || response.tracked);
-
-      if (shouldTrack) {
-        trackEmailSent({
-          founderId: person.id,
-          founderName: person.name,
-          company: person.company,
-          sector: person.sector,
-          toEmail,
-        });
-      }
+      const { toEmail, tracked } = await sendEmail({
+        founderId: person.id,
+        founderName: person.name,
+        company: person.company,
+        sector: person.sector,
+        subject,
+        body,
+        trackConsentOverride,
+      });
 
       setSentNotice(
-        `Test email sent to ${toEmail}${shouldTrack ? ' and recorded in Track Outreach' : ''}.`
+        `Test email sent to ${toEmail}${tracked ? ' and recorded in Track Outreach' : ''}.`
       );
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Failed to send email.';
-      setSendError(message);
-      if (backendUser?.email_track_consent) {
-        trackEmailSendFailed({ founderId: person.id, reason: message });
-      }
+      setSendError(cause instanceof Error ? cause.message : 'Failed to send email.');
     } finally {
       setSending(false);
     }

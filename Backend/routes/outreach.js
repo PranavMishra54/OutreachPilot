@@ -1,6 +1,11 @@
 const express = require('express');
 const { supabase } = require('../config/supabase');
 const { authenticateFirebaseToken } = require('../middleware/auth');
+const {
+  decodeHtmlEntities,
+  sendGmailMessage,
+  fetchGmailConversation,
+} = require('../utils/gmail');
 
 const router = express.Router();
 
@@ -88,32 +93,9 @@ router.put('/:founderId', async (req, res) => {
   }
 });
 
-function encodeMimeEmail({ to, from, subject, body }) {
-  const safeSubject = /[^\x20-\x7E]/.test(subject)
-    ? `=?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`
-    : subject;
-
-  const lines = [
-    ...(from ? [`From: ${from}`] : []),
-    `To: ${to}`,
-    `Subject: ${safeSubject}`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: 8bit',
-    '',
-    body,
-  ];
-
-  return Buffer.from(lines.join('\r\n'), 'utf8')
-    .toString('base64')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-}
-
 // Send an email via the user's Gmail account and optionally track it
 router.post('/send', async (req, res) => {
-  const { founderId, toEmail, subject, body, gmailAccessToken } = req.body || {};
+  const { founderId, toEmail, subject, body, gmailAccessToken, threadId } = req.body || {};
 
   if (!founderId || typeof founderId !== 'string') {
     return res.status(400).json({ error: 'founderId is required' });
@@ -149,31 +131,22 @@ router.post('/send', async (req, res) => {
       });
     }
 
-    const raw = encodeMimeEmail({
+    const { ok, status, payload: gmailPayload } = await sendGmailMessage({
+      gmailAccessToken,
       from: userRow.email || req.user.email || undefined,
       to: toEmail.trim(),
       subject: subject.slice(0, 300),
       body: body.slice(0, 10000),
+      threadId,
     });
 
-    const gmailResponse = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${gmailAccessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ raw }),
-    });
-
-    const gmailPayload = await gmailResponse.json().catch(() => null);
-
-    if (!gmailResponse.ok) {
+    if (!ok) {
       const gmailMessage =
-        gmailPayload?.error?.message || `Gmail API returned status ${gmailResponse.status}`;
-      const status = gmailResponse.status === 401 || gmailResponse.status === 403 ? 401 : 502;
-      return res.status(status).json({
+        gmailPayload?.error?.message || `Gmail API returned status ${status}`;
+      const httpStatus = status === 401 || status === 403 ? 401 : 502;
+      return res.status(httpStatus).json({
         error: `Could not send Gmail: ${gmailMessage}`,
-        code: status === 401 ? 'GMAIL_AUTH_REQUIRED' : 'GMAIL_SEND_FAILED',
+        code: httpStatus === 401 ? 'GMAIL_AUTH_REQUIRED' : 'GMAIL_SEND_FAILED',
       });
     }
 
@@ -203,7 +176,6 @@ router.post('/send', async (req, res) => {
         );
 
       if (upsertError) {
-        // Fallback if new tracking columns haven't been migrated yet
         const { error: fallbackError } = await supabase
           .from('outreach_drafts')
           .upsert(baseRecord, { onConflict: 'user_id,founder_id' });
@@ -247,7 +219,7 @@ router.post('/check-replies', async (req, res) => {
 
     const { data: drafts, error: draftsError } = await supabase
       .from('outreach_drafts')
-      .select('founder_id, status, recipient_email, gmail_message_id, gmail_thread_id')
+      .select('founder_id, subject, status, recipient_email, gmail_message_id, gmail_thread_id')
       .eq('user_id', req.user.uid)
       .neq('gmail_thread_id', '');
 
@@ -260,42 +232,28 @@ router.post('/check-replies', async (req, res) => {
     const replies = [];
 
     for (const draft of trackedThreads) {
-      const threadRes = await fetch(
-        `https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(draft.gmail_thread_id)}?format=metadata&metadataHeaders=From`,
-        {
-          headers: { Authorization: `Bearer ${gmailAccessToken}` },
-        }
-      );
+      const { authError, messages, threadMessages } = await fetchGmailConversation({
+        gmailAccessToken,
+        threadId: draft.gmail_thread_id,
+        subject: draft.subject,
+        userEmail,
+        recipientEmail: draft.recipient_email,
+        initialMessageId: draft.gmail_message_id,
+      });
 
-      if (threadRes.status === 401 || threadRes.status === 403) {
-        const errPayload = await threadRes.json().catch(() => null);
+      if (authError) {
         return res.status(401).json({
-          error: errPayload?.error?.message || 'Gmail authorization expired. Please reconnect Google.',
+          error: authError,
           code: 'GMAIL_AUTH_REQUIRED',
         });
       }
 
-      if (!threadRes.ok) continue;
-      const threadData = await threadRes.json().catch(() => null);
-      const messages = Array.isArray(threadData?.messages) ? threadData.messages : [];
-      const isSelfTest =
-        Boolean(userEmail) &&
-        Boolean(draft.recipient_email) &&
-        draft.recipient_email.toLowerCase() === userEmail;
+      const incomingMessages = threadMessages.filter((m) => m.direction === 'received');
+      const latestIncoming = incomingMessages[incomingMessages.length - 1];
 
-      const incomingMessage = [...messages].reverse().find((msg) => {
-        if (isSelfTest) {
-          return Boolean(draft.gmail_message_id) && msg.id !== draft.gmail_message_id;
-        }
-        const labels = Array.isArray(msg.labelIds) ? msg.labelIds : [];
-        const headers = Array.isArray(msg.payload?.headers) ? msg.payload.headers : [];
-        const fromHeader = headers.find((h) => h.name?.toLowerCase() === 'from')?.value || '';
-        const isFromSelf = userEmail && fromHeader.toLowerCase().includes(userEmail);
-        return !labels.includes('SENT') && !isFromSelf;
-      });
-
-      if (incomingMessage) {
-        const snippet = String(incomingMessage.snippet || '').slice(0, 500);
+      if (latestIncoming) {
+        const snippet =
+          latestIncoming.body || decodeHtmlEntities(messages[messages.length - 1]?.snippet || '');
         if (draft.status !== 'Replied') {
           newRepliesCount += 1;
         }
@@ -308,13 +266,14 @@ router.post('/check-replies', async (req, res) => {
           })
           .eq('user_id', req.user.uid)
           .eq('founder_id', draft.founder_id);
-
-        replies.push({
-          founderId: draft.founder_id,
-          threadId: draft.gmail_thread_id,
-          snippet,
-        });
       }
+
+      replies.push({
+        founderId: draft.founder_id,
+        threadId: draft.gmail_thread_id,
+        snippet: latestIncoming?.body || '',
+        messages: threadMessages,
+      });
     }
 
     return res.json({
@@ -351,4 +310,3 @@ router.delete('/:founderId', async (req, res) => {
 });
 
 module.exports = router;
-

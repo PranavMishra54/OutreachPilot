@@ -3,8 +3,7 @@ import { Menu, X, ArrowUpRight, LogOut, User } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 
 const navLinks = [
-  { label: 'Upload Resume', href: '/resume' },
-  { label: 'Profile Setup', href: '/start' },
+  { label: 'How it works', href: '/how-it-works' },
   { label: 'Founder Matches', href: '/matches' },
   { label: 'Outreach Tracker', href: '/outreach' },
 ];
@@ -39,11 +38,10 @@ export default function Navbar() {
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
-          scrolled
-            ? 'bg-cream/85 backdrop-blur-xl border-b border-ink/5 py-3'
-            : 'bg-transparent py-5'
-        }`}
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${scrolled || currentPath === '/how-it-works'
+          ? 'bg-cream/85 backdrop-blur-xl border-b border-ink/5 py-3'
+          : 'bg-transparent py-5'
+          }`}
       >
         <nav className="mx-auto flex max-w-7xl items-center justify-between px-5 sm:px-8">
           <a href="/" className="flex items-center gap-2.5 group">
@@ -60,11 +58,10 @@ export default function Navbar() {
               <a
                 key={link.href}
                 href={link.href}
-                className={`rounded-full px-4 py-2 font-inter text-sm transition-all duration-300 hover:bg-ink/5 hover:text-ink ${
-                  currentPath === link.href || (link.href === '/matches' && currentPath.startsWith('/people/')) || (link.href === '/outreach' && currentPath.startsWith('/draft/'))
-                    ? 'bg-ink/5 font-semibold text-ink'
-                    : 'font-medium text-ink/70'
-                }`}
+                className={`rounded-full px-4 py-2 font-inter text-sm transition-all duration-300 hover:bg-ink/5 hover:text-ink ${currentPath === link.href || (link.href === '/matches' && currentPath.startsWith('/people/')) || (link.href === '/outreach' && currentPath.startsWith('/draft/'))
+                  ? 'bg-ink/5 font-semibold text-ink'
+                  : 'font-medium text-ink/70'
+                  }`}
               >
                 {link.label}
               </a>
@@ -93,7 +90,7 @@ export default function Navbar() {
                       aria-label="Account menu"
                       aria-expanded={accountMenuOpen}
                       aria-haspopup="menu"
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-ink/15 bg-white/80 p-0.5 transition-colors hover:border-ink/35 hover:bg-white focus:outline-none focus:ring-2 focus:ring-ink/20"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-cream p-0.5 ring-2 ring-lime shadow-sm transition-all duration-200 hover:scale-105 hover:ring-lilac focus:outline-none focus:ring-2 focus:ring-ink"
                     >
                       {avatarUrl ? (
                         <img
@@ -177,11 +174,10 @@ export default function Navbar() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMenuOpen(false)}
-                className={`block rounded-full px-4 py-3 font-inter text-sm transition-colors hover:bg-ink/5 hover:text-ink ${
-                  currentPath === link.href
-                    ? 'font-semibold text-ink'
-                    : 'font-medium text-ink/70'
-                }`}
+                className={`block rounded-full px-4 py-3 font-inter text-sm transition-colors hover:bg-ink/5 hover:text-ink ${currentPath === link.href
+                  ? 'font-semibold text-ink'
+                  : 'font-medium text-ink/70'
+                  }`}
               >
                 {link.label}
               </a>

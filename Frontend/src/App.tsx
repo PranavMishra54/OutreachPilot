@@ -5,8 +5,9 @@ import Navbar from '@/components/Navbar';
 import Hero from '@/components/Hero';
 import Marquee from '@/components/Marquee';
 import Stats from '@/components/Stats';
-import Services from '@/components/Services';
+import CTA from '@/components/CTA';
 import Footer from '@/components/Footer';
+import HowItWorksPage from '@/pages/HowItWorksPage';
 import AuthPage from '@/pages/AuthPage';
 import ResumeUploadPage from '@/pages/ResumeUploadPage';
 import StartPage from '@/pages/StartPage';
@@ -71,13 +72,15 @@ function App() {
     page = <PersonPage id={decodeURIComponent(path.slice('/people/'.length))} />;
   } else if (path.startsWith('/draft/')) {
     page = <DraftPage id={decodeURIComponent(path.slice('/draft/'.length))} />;
+  } else if (path === '/how-it-works') {
+    page = <HowItWorksPage />;
   } else if (path === '/') {
     page = (
       <main>
         <Hero />
         <Marquee />
         <Stats />
-        <Services />
+        <CTA />
       </main>
     );
   } else {

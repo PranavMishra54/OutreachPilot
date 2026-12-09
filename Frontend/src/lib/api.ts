@@ -209,6 +209,7 @@ export async function sendFounderEmail(payload: {
   subject: string;
   body: string;
   gmailAccessToken: string;
+  threadId?: string;
 }): Promise<SendFounderEmailResponse> {
   return apiFetch<SendFounderEmailResponse>('/api/outreach/send', {
     method: 'POST',
@@ -241,6 +242,15 @@ export async function fetchOutreachRecords(): Promise<OutreachRecord[]> {
   return data.drafts;
 }
 
+export type ThreadMessage = {
+  id: string;
+  direction: 'sent' | 'received';
+  from: string;
+  subject: string;
+  date: string;
+  body: string;
+};
+
 export type CheckGmailRepliesResponse = {
   checkedCount: number;
   newRepliesCount: number;
@@ -248,6 +258,7 @@ export type CheckGmailRepliesResponse = {
     founderId: string;
     threadId: string;
     snippet: string;
+    messages?: ThreadMessage[];
   }>;
 };
 
